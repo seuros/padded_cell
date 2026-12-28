@@ -31,8 +31,8 @@ impl Collector<'_> {
     }
 
     fn span(&self, location: &Location<'_>) -> Span {
-        let (start_line, start_column) = self.source.position(location.start_offset());
-        let (end_line, end_column) = self.source.position(location.end_offset());
+        let (start_line, start_column) = self.source.position(location.start() as usize);
+        let (end_line, end_column) = self.source.position(location.end() as usize);
         Span { start_line, start_column, end_line, end_column }
     }
 }

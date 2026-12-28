@@ -40,9 +40,10 @@ Gem::Specification.new do |spec|
 
   if platform
     spec.platform = Gem::Platform.new(platform)
-    spec.files += Dir['lib/padded_cell/[0-9]*/padded_cell_native.{so,bundle}']
-    # The binary is built for one Ruby ABI; newer Rubies get the source gem.
-    spec.required_ruby_version = ['>= 4.0', '< 4.1.dev']
+    abis = ENV['PADDED_CELL_DUAL_ABI'] ? %w[4.0 4.1] : [RUBY_VERSION[/\A\d+\.\d+/]]
+    spec.files += abis.map { |abi| "lib/padded_cell/#{abi}/padded_cell_native.#{RbConfig::CONFIG['DLEXT']}" }
+    next_abi = Gem::Version.new(RUBY_VERSION).bump
+    spec.required_ruby_version = [">= #{abis.first}", "< #{next_abi}.dev"]
   else
     # Discovery and scheduling are Rust: without a precompiled gem for the
     # platform, the extension builds at install (Rust 1.99+ and rb_sys).

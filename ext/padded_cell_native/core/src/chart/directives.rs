@@ -40,7 +40,7 @@ impl Skipped {
             let Some((at, directive)) = Directive::find(comment.text()) else {
                 continue;
             };
-            let offset = comment.location().start_offset().strict_add(at);
+            let offset = (comment.location().start() as usize).strict_add(at);
             let (line, _) = source.position(offset);
             let before = &source.bytes()[source.line_start(offset)..offset];
             let inline = before.iter().any(|&byte| !ruby_lstrip_space(byte));

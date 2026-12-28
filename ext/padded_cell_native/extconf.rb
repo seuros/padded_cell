@@ -21,6 +21,8 @@ require 'rb_sys/mkmf'
 
 create_rust_makefile('padded_cell/padded_cell_native') do |r|
   r.ext_dir = 'ffi'
+  # Compile against Ruby's headers when rb-sys lacks a matching stable API.
+  r.env['RB_SYS_STABLE_API_COMPILED_FALLBACK'] = '1'
   r.profile = ENV.fetch('RB_SYS_CARGO_PROFILE', :release).to_sym
 end
 

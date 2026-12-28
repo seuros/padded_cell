@@ -50,7 +50,7 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag_name }}
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
       - uses: dtolnay/rust-toolchain@1.99
       - run: bundle exec rake gem:source
@@ -71,55 +71,35 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { platform: x86_64-linux-gnu, runner: ubuntu-latest, image: "ruby:4.0-trixie" }
-          - { platform: aarch64-linux-gnu, runner: ubuntu-26.04-arm, image: "ruby:4.0-trixie" }
-          - { platform: x86_64-linux-musl, runner: ubuntu-latest, image: "ruby:4.0-alpine" }
+          - { platform: x86_64-linux-gnu, runner: ubuntu-latest, image: trixie }
+          - { platform: aarch64-linux-gnu, runner: ubuntu-26.04-arm, image: trixie }
+          - { platform: x86_64-linux-musl, runner: ubuntu-latest, image: alpine }
+          - { platform: aarch64-linux-musl, runner: ubuntu-26.04-arm, image: alpine }
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
-      - uses: seuros/setup-upkg@master
-      - name: Build
-        run: sh tools/build_native_gem.sh ${{ matrix.platform }}
+      - name: Build both Ruby ABIs
+        run: |
+          for version in 4.0 4.1; do
+            docker run --rm -v "$PWD:/src" -w /src "ruby:$version-${{ matrix.image }}" \
+              sh tools/build_native_gem.sh "${{ matrix.platform }}"
+          done
       - name: Installs without Rust and loads the extension
         run: |
-          mv "$HOME/.cargo" "$HOME/.cargo.off"
-          gem install --no-document pkg/padded_cell-*-${{ matrix.platform }}.gem
-          cd /tmp && ruby -rpadded_cell -e 'puts PaddedCellNative.version'
+          for version in 4.0 4.1; do
+            docker run --rm -v "$PWD/pkg:/pkg:ro" "ruby:$version-${{ matrix.image }}" sh -ec '
+              gem install --no-document /pkg/padded_cell-*-${{ matrix.platform }}.gem
+              ruby -rpadded_cell -e "puts PaddedCellNative.version"'
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: gem-${{ matrix.platform }}
           path: pkg/*-${{ matrix.platform }}.gem
-          if-no-files-found: error
-
-  # GitHub runs JavaScript actions (checkout, upload-artifact) in Alpine
-  # containers on x64 only, so this one builds through docker run; the build
-  # script installs upkg itself.
-  linux-arm64-musl:
-    name: aarch64-linux-musl
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-26.04-arm
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
-      - name: Build
-        run: docker run --rm -v "$PWD:/src" -w /src ruby:4.0-alpine tools/build_native_gem.sh aarch64-linux-musl
-      - name: Installs without Rust and loads the extension
-        run: |
-          docker run --rm -v "$PWD/pkg:/pkg:ro" ruby:4.0-alpine sh -c '
-            gem install --no-document /pkg/padded_cell-*-aarch64-linux-musl.gem && cd /tmp &&
-            ruby -rpadded_cell -e "puts PaddedCellNative.version"'
-      - uses: actions/upload-artifact@v7
-        with:
-          name: gem-aarch64-linux-musl
-          path: pkg/*-aarch64-linux-musl.gem
           if-no-files-found: error
 
   macos:
@@ -144,7 +124,15 @@ jobs:
           ruby-version: "4.0"
           bundler-cache: true
       - uses: dtolnay/rust-toolchain@1.99
-      - run: bundle exec rake "gem:native[${{ matrix.platform }}]"
+      - run: |
+          bundle exec rake compile
+          mkdir -p pkg
+          cp lib/padded_cell/padded_cell_native.bundle pkg/
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      - run: PADDED_CELL_DUAL_ABI=1 bundle exec rake clean "gem:native[${{ matrix.platform }}]"
       - name: Installs without a compiler and loads the extension
         run: |
           export GEM_HOME="$(mktemp -d)" GEM_PATH=
@@ -197,7 +185,7 @@ jobs:
           if-no-files-found: error
 
   attach:
-    needs: [release-please, source, linux, linux-arm64-musl, macos, freebsd]
+    needs: [release-please, source, linux, macos, freebsd]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     permissions:

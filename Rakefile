@@ -65,6 +65,15 @@ namespace :gem do
     # A darwin version would limit the gem to that one macOS release.
     platform = args[:platform] || (local.os == 'darwin' ? "#{local.cpu}-darwin" : local.to_s)
 
+    # Release builds stage 4.0 separately before packaging both ABIs on 4.1.
+    if ENV['PADDED_CELL_DUAL_ABI']
+      abort 'Expected Ruby 4.1' unless ruby_abi == '4.1'
+      older = "lib/padded_cell/4.0/#{binary}"
+      abort "Already staged: #{older}" if File.exist?(older)
+      mkdir_p File.dirname(older)
+      cp "pkg/#{binary}", older
+      copied = true
+    end
     mkdir_p File.dirname(staged)
     cp "lib/padded_cell/#{binary}", staged
     mkdir_p 'pkg'
@@ -74,6 +83,7 @@ namespace :gem do
     end
   ensure
     rm_rf File.dirname(staged) if staged
+    rm_f older if copied
   end
 
   desc 'Fetch and digest-verify the GitHub release gems into pkg/ (default: this version)'

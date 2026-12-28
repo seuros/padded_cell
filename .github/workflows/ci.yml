@@ -50,6 +50,8 @@ jobs:
         include:
           - { ruby: "4.0", os: ubuntu-latest }
           - { ruby: "4.0", os: macos-latest }
+          - { ruby: "4.1", os: ubuntu-latest }
+          - { ruby: "4.1", os: macos-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
