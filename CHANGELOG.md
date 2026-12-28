@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/seuros/padded_cell/compare/v0.5.1...v0.6.0) (2026-12-28)
+
+
+### Features
+
+* support Ruby 4.1 and ship dual-ABI Linux and macOS gems ([#7](https://github.com/seuros/padded_cell/issues/7)) ([0d32113](https://github.com/seuros/padded_cell/commit/0d321135286568fc5613901786190885020b797c))
+
 ## [0.5.1](https://github.com/seuros/padded_cell/compare/v0.5.0...v0.5.1) (2026-11-27)
 
 
