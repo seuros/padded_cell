@@ -34,6 +34,7 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
+        if: github.event_name == 'push'
         id: release
         with:
           config-file: release-please-config.json
@@ -122,17 +123,20 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
-          bundler-cache: true
       - uses: dtolnay/rust-toolchain@1.99
       - run: |
+          bundle install
           bundle exec rake compile
           mkdir -p pkg
           cp lib/padded_cell/padded_cell_native.bundle pkg/
+          # Resolve native gems afresh for the second interpreter.
+          rm -f Gemfile.lock
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.1"
-          bundler-cache: true
-      - run: PADDED_CELL_DUAL_ABI=1 bundle exec rake clean "gem:native[${{ matrix.platform }}]"
+      - run: |
+          bundle install
+          PADDED_CELL_DUAL_ABI=1 bundle exec rake clean "gem:native[${{ matrix.platform }}]"
       - name: Installs without a compiler and loads the extension
         run: |
           export GEM_HOME="$(mktemp -d)" GEM_PATH=
@@ -161,8 +165,7 @@ jobs:
           usesh: true
           copyback: true
           prepare: |
-            fetch -qo /tmp/upkg-install.sh https://raw.githubusercontent.com/seuros/upkg/master/install.sh
-            sh /tmp/upkg-install.sh
+            sh tools/install_freebsd_upkg.sh
             upkg install ruby40 git curl llvm gmake
             printf '%s\n' '#!/bin/sh' 'exec ruby40 -e "require %q(rubygems/gem_runner); Gem::GemRunner.new.run(ARGV)" -- "$@"' > /usr/local/bin/gem
             chmod +x /usr/local/bin/gem
