@@ -4,8 +4,9 @@
 //! cells.
 
 use std::cell::RefCell;
+use std::time::Duration;
 
-use deadline_machines::{Deadline, Instant};
+use deadline_machines::Deadline;
 use magnus::{Error, Module, Object, RModule, Ruby, function, method};
 use padded_cell::Restarts;
 
@@ -15,8 +16,11 @@ use padded_cell::Restarts;
 struct RbDeadline(Deadline);
 
 impl RbDeadline {
-    const fn after(now_ns: u64, ns: u64) -> Self {
-        Self(Deadline::after(Instant(now_ns), ns))
+    fn after(now_ns: u64, ns: u64) -> Self {
+        Self(Deadline::after(
+            Duration::from_nanos(now_ns),
+            Duration::from_nanos(ns.min(u64::MAX - now_ns)),
+        ))
     }
 
     const fn never() -> Self {
@@ -25,22 +29,31 @@ impl RbDeadline {
 
     /// `timeout_ns` from `now_ns`, never past this deadline; nil: this one.
     fn derive(&self, now_ns: u64, timeout_ns: Option<u64>) -> Self {
-        Self(timeout_ns.map_or(self.0, |ns| self.0.derive(Instant(now_ns), ns)))
+        Self(timeout_ns.map_or(self.0, |ns| {
+            self.0.derive(
+                Duration::from_nanos(now_ns),
+                Duration::from_nanos(ns.min(u64::MAX - now_ns)),
+            )
+        }))
     }
 
     /// Nanoseconds left (0 once expired), nil when never.
-    const fn remaining_ns(&self, now_ns: u64) -> Option<u64> {
-        self.0.remaining_ns(Instant(now_ns))
+    fn remaining_ns(&self, now_ns: u64) -> Option<u64> {
+        self.0.remaining(Duration::from_nanos(now_ns)).map(to_ns)
     }
 
     const fn is_expired(&self, now_ns: u64) -> bool {
-        self.0.is_expired(Instant(now_ns))
+        self.0.is_expired(Duration::from_nanos(now_ns))
     }
 
     /// Monotonic nanoseconds, nil when never.
     fn expires_at(&self) -> Option<u64> {
-        self.0.expires_at().map(|at| at.0)
+        self.0.expires_at().map(to_ns)
     }
+}
+
+fn to_ns(duration: Duration) -> u64 {
+    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
 #[magnus::wrap(class = "PaddedCellNative::Restarts", free_immediately, size)]

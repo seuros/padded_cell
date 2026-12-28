@@ -316,8 +316,8 @@ impl<'pr> Visitor<'pr> {
         let entry = Entry {
             class,
             name,
-            start_line: self.lines.at(location.start_offset()),
-            end_line: self.lines.at(location.end_offset()),
+            start_line: self.lines.at(location.start() as usize),
+            end_line: self.lines.at(location.end() as usize),
         };
         self.discovery.tests.push(entry);
     }

@@ -9,6 +9,7 @@
 //! intensity over a sliding window. Spawning, killing and reaping stay with
 //! the caller.
 
+use std::time::Duration;
 use supervisor_machines::{Decision, Exit, Intensity, Policy, Strategy, Supervisor};
 
 #[cfg(test)]
@@ -36,26 +37,39 @@ pub struct Restarts {
 impl Restarts {
     /// For a pool of `jobs` workers: `4 * jobs` deaths per 10 seconds, at
     /// least 16.
+    ///
+    /// # Panics
+    /// Only if the fixed window or history capacity violates supervisor invariants.
     #[must_use]
+    #[expect(clippy::expect_used, reason = "fixed nonzero window and limit clamped below HISTORY")]
     pub fn new(jobs: usize) -> Self {
         let jobs = u32::try_from(jobs).unwrap_or(u32::MAX);
         let limit = jobs.saturating_mul(PER_WORKER).clamp(FLOOR, HISTORY_LIMIT);
-        Self { supervisor: Supervisor::new(Strategy::OneForOne, Intensity::new(limit, WINDOW_NS)) }
+        let intensity = Intensity::new(limit, Duration::from_nanos(WINDOW_NS))
+            .expect("restart window is nonzero");
+        let supervisor = Supervisor::new(Strategy::OneForOne, intensity)
+            .expect("restart limit is below history capacity");
+        Self { supervisor }
     }
 
     /// A worker died at `now_ns` (monotonic): true to replace it, false to
     /// give up. Once false, always false.
-    pub const fn died(&mut self, now_ns: u64) -> bool {
+    pub fn died(&mut self, now_ns: u64) -> bool {
         matches!(
-            self.supervisor.stopped(0, Policy::Permanent, Exit::Abnormal, now_ns),
-            Decision::Restart(_)
+            self.supervisor.stopped(
+                0,
+                Policy::Permanent,
+                Exit::Abnormal,
+                Duration::from_nanos(now_ns)
+            ),
+            Ok(Decision::Restart(_))
         )
     }
 
     /// Deaths allowed inside [`WINDOW_NS`].
     #[must_use]
     pub const fn limit(&self) -> u32 {
-        self.supervisor.intensity().restarts
+        self.supervisor.intensity().restarts()
     }
 }
 
