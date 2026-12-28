@@ -79,8 +79,7 @@ jobs:
           # only for its default Ruby). llvm: libclang for bindgen. rustup: the
           # crate's rust-version.
           prepare: |
-            fetch -qo /tmp/upkg-install.sh https://raw.githubusercontent.com/seuros/upkg/master/install.sh
-            sh /tmp/upkg-install.sh
+            sh tools/install_freebsd_upkg.sh
             upkg install ruby40 git curl llvm gmake
             printf '%s\n' '#!/bin/sh' 'exec ruby40 -e "require %q(rubygems/gem_runner); Gem::GemRunner.new.run(ARGV)" -- "$@"' > /usr/local/bin/gem
             chmod +x /usr/local/bin/gem
