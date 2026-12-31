@@ -17,4 +17,5 @@ workspace = true
 [dependencies]
 deadline_machines.workspace = true
 magnus.workspace = true
+rb-sys.workspace = true
 padded_cell.workspace = true
