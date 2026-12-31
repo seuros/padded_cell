@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/seuros/padded_cell/compare/v0.6.0...v0.6.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** require magnus 0.10 ([00b05b4](https://github.com/seuros/padded_cell/commit/00b05b41be76aa018b4f6141ce18e0a7a2c29b5d))
+
 ## [0.6.0](https://github.com/seuros/padded_cell/compare/v0.5.1...v0.6.0) (2026-12-28)
 
 
